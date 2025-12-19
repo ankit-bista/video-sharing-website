@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug API Calls</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #0056b3; }
+        pre { background: #f5f5f5; padding: 10px; border-radius: 4px; overflow-x: auto; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+    </style>
+</head>
+<body>
+    <h1>API Debugging Tool</h1>
+    
+    <div class="test-section">
+        <h3>Current Page Information</h3>
+        <p><strong>URL:</strong> <span id="currentUrl"></span></p>
+        <p><strong>Origin:</strong> <span id="origin"></span></p>
+        <p><strong>Backend Path:</strong> <span id="backendPath"></span></p>
+    </div>
+
+    <div class="test-section">
+        <h3>Test Database Connection</h3>
+        <button onclick="testDB()">Test DB Connection</button>
+        <div id="dbResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test Login Endpoint</h3>
+        <input type="email" id="testEmail" placeholder="Email" value="test@test.com" style="padding: 8px; margin: 5px; width: 200px;">
+        <input type="password" id="testPassword" placeholder="Password" value="test123" style="padding: 8px; margin: 5px; width: 200px;">
+        <br>
+        <button onclick="testLogin()">Test Login</button>
+        <div id="loginResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test Register Endpoint</h3>
+        <input type="text" id="testName" placeholder="Name" value="Test User" style="padding: 8px; margin: 5px; width: 200px;">
+        <input type="email" id="testRegEmail" placeholder="Email" value="" style="padding: 8px; margin: 5px; width: 200px;">
+        <input type="password" id="testRegPassword" placeholder="Password" value="test123" style="padding: 8px; margin: 5px; width: 200px;">
+        <br>
+        <button onclick="testRegister()">Test Register</button>
+        <div id="registerResult"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Console Log</h3>
+        <div id="consoleLog"></div>
+    </div>
+
+    <script>
+        // Show current URL info
+        document.getElementById('currentUrl').textContent = window.location.href;
+        document.getElementById('origin').textContent = window.location.origin;
+        
+        // Determine backend path
+        const backendPath = window.location.pathname.includes('/ecom/') 
+            ? 'backend/' 
+            : window.location.pathname.replace(/\/[^/]*$/, '') + '/backend/';
+        document.getElementById('backendPath').textContent = backendPath;
+
+        // Set random email for register test
+        document.getElementById('testRegEmail').value = 'test' + Date.now() + '@test.com';
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('consoleLog');
+            const time = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            logDiv.innerHTML += `<div class="${className}">[${time}] ${message}</div>`;
+            console.log(`[${time}] ${message}`);
+        }
+
+        async function testDB() {
+            const resultDiv = document.getElementById('dbResult');
+            resultDiv.innerHTML = 'Testing...';
+            log('Testing database connection...');
+            
+            try {
+                const url = backendPath + 'check_db.php';
+                log(`Fetching: ${url}`);
+                const response = await fetch(url);
+                const text = await response.text();
+                resultDiv.innerHTML = '<pre>' + text + '</pre>';
+                log('Database test completed', response.ok ? 'success' : 'error');
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                log(`Database test error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('loginResult');
+            const email = document.getElementById('testEmail').value;
+            const password = document.getElementById('testPassword').value;
+            
+            resultDiv.innerHTML = 'Testing...';
+            log(`Testing login with email: ${email}`);
+            
+            try {
+                const url = backendPath + 'login.php';
+                log(`POST to: ${url}`);
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                log(`Response status: ${response.status} ${response.statusText}`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    log(`Error response: ${errorText}`, 'error');
+                    resultDiv.innerHTML = `<div class="error">HTTP ${response.status}: ${errorText}</div>`;
+                    return;
+                }
+                
+                const data = await response.json();
+                log(`Response data: ${JSON.stringify(data)}`);
+                resultDiv.innerHTML = `<pre class="${data.success ? 'success' : 'error'}">${JSON.stringify(data, null, 2)}</pre>`;
+                
+                if (data.success) {
+                    log('Login test successful!', 'success');
+                } else {
+                    log(`Login failed: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                log(`Login test error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testRegister() {
+            const resultDiv = document.getElementById('registerResult');
+            const name = document.getElementById('testName').value;
+            const email = document.getElementById('testRegEmail').value;
+            const password = document.getElementById('testRegPassword').value;
+            
+            resultDiv.innerHTML = 'Testing...';
+            log(`Testing register with email: ${email}`);
+            
+            try {
+                const url = backendPath + 'register.php';
+                log(`POST to: ${url}`);
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ full_name: name, email, password })
+                });
+                
+                log(`Response status: ${response.status} ${response.statusText}`);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    log(`Error response: ${errorText}`, 'error');
+                    resultDiv.innerHTML = `<div class="error">HTTP ${response.status}: ${errorText}</div>`;
+                    return;
+                }
+                
+                const data = await response.json();
+                log(`Response data: ${JSON.stringify(data)}`);
+                resultDiv.innerHTML = `<pre class="${data.success ? 'success' : 'error'}">${JSON.stringify(data, null, 2)}</pre>`;
+                
+                if (data.success) {
+                    log('Register test successful!', 'success');
+                } else {
+                    log(`Register failed: ${data.message}`, 'error');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                log(`Register test error: ${error.message}`, 'error');
+            }
+        }
+
+        // Initial log
+        log('Debug tool loaded');
+    </script>
+</body>
+</html>
+

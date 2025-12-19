@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Videos - VideoShare</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .dashboard-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        .dashboard-title {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #333;
+        }
+        .upload-btn {
+            background: #007bff;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 1rem;
+        }
+        .upload-btn:hover {
+            background: #0056b3;
+        }
+        .videos-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        .video-card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .video-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .video-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+            word-break: break-word;
+        }
+        .video-info {
+            color: #666;
+            font-size: 0.9rem;
+            margin: 0.5rem 0;
+        }
+        .video-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        .btn-small {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-watch {
+            background: #28a745;
+            color: white;
+        }
+        .btn-watch:hover {
+            background: #218838;
+        }
+        .btn-copy-link {
+            background: #6c757d;
+            color: white;
+        }
+        .btn-copy-link:hover {
+            background: #5a6268;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #666;
+        }
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #007bff;
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-content">
+                <div class="logo"><a href="index.html" style="text-decoration: none; color: inherit;">VideoShare</a></div>
+                <ul class="nav-links">
+                    <li><a href="index.html#features">Features</a></li>
+                    <li><a href="index.html#pricing">Pricing</a></li>
+                    <li><a href="index.html#merch">Merch</a></li>
+                    <li><a href="index.html#faq">FAQ</a></li>
+                </ul>
+                <div class="user-menu" id="userMenu">
+                    <a href="dashboard.html" class="btn-secondary" style="text-decoration: none; margin-right: 0.5rem;">My Videos</a>
+                    <button class="btn-secondary" id="logoutBtn">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard-container">
+        <div class="dashboard-header">
+            <h1 class="dashboard-title">My Videos</h1>
+            <a href="index.html" class="upload-btn">Upload New Video</a>
+        </div>
+
+        <div class="stats" id="statsContainer" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-value" id="totalVideos">0</div>
+                <div class="stat-label">Total Videos</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalViews">0</div>
+                <div class="stat-label">Total Views</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="totalSize">0 MB</div>
+                <div class="stat-label">Total Storage</div>
+            </div>
+        </div>
+
+        <div id="loadingMessage" class="loading">Loading your videos...</div>
+        <div id="videosContainer"></div>
+    </div>
+
+    <script>
+        let currentUser = null;
+
+        // Check authentication
+        window.addEventListener("DOMContentLoaded", () => {
+            const userData = localStorage.getItem("user");
+            if (!userData) {
+                alert("Please login to view your videos");
+                window.location.href = "index.html";
+                return;
+            }
+
+            currentUser = JSON.parse(userData);
+            loadVideos();
+        });
+
+        // Logout
+        document.getElementById("logoutBtn").addEventListener("click", () => {
+            fetch("backend/logout.php")
+                .then(() => {
+                    localStorage.removeItem("user");
+                    window.location.href = "index.html";
+                });
+        });
+
+        async function loadVideos() {
+            try {
+                const response = await fetch("backend/get_videos.php");
+                const data = await response.json();
+
+                document.getElementById("loadingMessage").style.display = "none";
+
+                if (data.success) {
+                    displayVideos(data.videos);
+                    updateStats(data.videos);
+                } else {
+                    document.getElementById("videosContainer").innerHTML = 
+                        '<div class="empty-state"><p>Error loading videos: ' + (data.message || 'Unknown error') + '</p></div>';
+                }
+            } catch (error) {
+                document.getElementById("loadingMessage").style.display = "none";
+                document.getElementById("videosContainer").innerHTML = 
+                    '<div class="empty-state"><p>Error connecting to server: ' + error.message + '</p></div>';
+            }
+        }
+
+        function displayVideos(videos) {
+            const container = document.getElementById("videosContainer");
+
+            if (videos.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📹</div>
+                        <h2>No videos yet</h2>
+                        <p>Upload your first video to get started!</p>
+                        <a href="index.html" class="upload-btn" style="margin-top: 1rem;">Upload Video</a>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '<div class="videos-grid"></div>';
+            const grid = container.querySelector('.videos-grid');
+
+            videos.forEach(video => {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.innerHTML = `
+                    <div class="video-title">${escapeHtml(video.filename)}</div>
+                    <div class="video-info">Size: ${video.file_size_mb}</div>
+                    <div class="video-info">Views: ${video.views}</div>
+                    <div class="video-info">Uploaded: ${video.created_date}</div>
+                    <div class="video-actions">
+                        <a href="${video.watch_url}" target="_blank" class="btn-small btn-watch">Watch</a>
+                        <button class="btn-small btn-copy-link" onclick="copyLink('${video.watch_url}')">Copy Link</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function updateStats(videos) {
+            const totalVideos = videos.length;
+            const totalViews = videos.reduce((sum, v) => sum + v.views, 0);
+            const totalSize = videos.reduce((sum, v) => sum + v.file_size, 0);
+            const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(2);
+
+            document.getElementById("totalVideos").textContent = totalVideos;
+            document.getElementById("totalViews").textContent = totalViews;
+            document.getElementById("totalSize").textContent = totalSizeMB + " MB";
+            document.getElementById("statsContainer").style.display = "grid";
+        }
+
+        function copyLink(url) {
+            navigator.clipboard.writeText(url).then(() => {
+                alert("Link copied to clipboard!");
+            }).catch(err => {
+                // Fallback for older browsers
+                const textarea = document.createElement('textarea');
+                textarea.value = url;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+                alert("Link copied to clipboard!");
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
+
